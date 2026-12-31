@@ -89,6 +89,8 @@ pub struct ServerConfig {
     pub port: u16,
     pub log_format: LogFormat,
     pub diagnostic_access_password: Option<String>,
+    #[serde(default)]
+    pub super_admin_tokens: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -122,6 +124,7 @@ impl Default for ServerConfig {
             host: "0.0.0.0".into(),
             log_format: LogFormat::Pretty,
             diagnostic_access_password: None,
+            super_admin_tokens: Vec::new(),
         }
     }
 }

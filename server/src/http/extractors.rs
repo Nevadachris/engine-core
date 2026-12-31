@@ -25,6 +25,7 @@ const HEADER_AWS_KMS_ARN: &str = "x-aws-kms-arn";
 const HEADER_AWS_ACCESS_KEY_ID: &str = "x-aws-access-key-id";
 const HEADER_AWS_SECRET_ACCESS_KEY: &str = "x-aws-secret-access-key";
 const HEADER_DIAGNOSTIC_ACCESS_PASSWORD: &str = "x-diagnostic-access-password";
+const HEADER_SUPER_ADMIN_TOKEN: &str = "x-super-admin-token";
 const HEADER_ECOSYSTEM_ID: &str = "x-ecosystem-id";
 const HEADER_ECOSYSTEM_PARTNER_ID: &str = "x-ecosystem-partner-id";
 
@@ -323,6 +324,53 @@ where
     }
 }
 
+fn is_authorized_super_admin_token(configured_tokens: &[String], provided_token: &str) -> bool {
+    configured_tokens
+        .iter()
+        .map(|token| token.trim())
+        .filter(|token| !token.is_empty())
+        .any(|token| token == provided_token)
+}
+
+/// Extractor for super-admin access authentication
+#[derive(OperationIo)]
+pub struct SuperAdminAuthExtractor;
+
+impl FromRequestParts<EngineServerState> for SuperAdminAuthExtractor {
+    type Rejection = ApiEngineError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &EngineServerState,
+    ) -> Result<Self, Self::Rejection> {
+        if state.super_admin_tokens.is_empty() {
+            return Err(ApiEngineError(EngineError::ValidationError {
+                message:
+                    "Super-admin access is not configured. Set server.super_admin_tokens in configuration."
+                        .to_string(),
+            }));
+        }
+
+        let provided_token = parts
+            .headers
+            .get(HEADER_SUPER_ADMIN_TOKEN)
+            .and_then(|v| v.to_str().ok())
+            .ok_or_else(|| {
+                ApiEngineError(EngineError::ValidationError {
+                    message: "Missing x-super-admin-token header".to_string(),
+                })
+            })?;
+
+        if !is_authorized_super_admin_token(&state.super_admin_tokens, provided_token) {
+            return Err(ApiEngineError(EngineError::ValidationError {
+                message: "Invalid super-admin token".to_string(),
+            }));
+        }
+
+        Ok(SuperAdminAuthExtractor)
+    }
+}
+
 /// Extractor for diagnostic access authentication
 #[derive(OperationIo)]
 pub struct DiagnosticAuthExtractor;
@@ -365,5 +413,37 @@ impl FromRequestParts<EngineServerState> for DiagnosticAuthExtractor {
         }
 
         Ok(DiagnosticAuthExtractor)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_authorized_super_admin_token;
+
+    #[test]
+    fn super_admin_token_authorization_accepts_known_token() {
+        let configured_tokens = vec![
+            "token-a".to_string(),
+            " token-b ".to_string(),
+            String::new(),
+        ];
+
+        assert!(is_authorized_super_admin_token(
+            &configured_tokens,
+            "token-a"
+        ));
+        assert!(is_authorized_super_admin_token(
+            &configured_tokens,
+            "token-b"
+        ));
+    }
+
+    #[test]
+    fn super_admin_token_authorization_rejects_unknown_token() {
+        let configured_tokens = vec!["token-a".to_string(), "token-b".to_string()];
+        assert!(!is_authorized_super_admin_token(
+            &configured_tokens,
+            "token-c"
+        ));
     }
 }

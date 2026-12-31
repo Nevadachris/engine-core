@@ -287,6 +287,7 @@ impl TestEnvironment {
             execution_router: Arc::new(execution_router),
             queue_manager: Arc::new(queue_manager),
             diagnostic_access_password: None,
+            super_admin_tokens: vec!["integration-super-admin-token".to_string()],
             metrics_registry,
             kms_client_cache: kms_client_cache.clone(),
         })

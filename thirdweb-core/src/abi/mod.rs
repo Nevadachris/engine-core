@@ -53,6 +53,7 @@ impl ThirdwebAbiServiceBuilder {
 
     /// Builds the ThirdwebAbiService
     pub fn build(self) -> Result<ThirdwebAbiService, ThirdwebError> {
+        let default_headers = self.auth.to_header_map()?;
         let client = reqwest::Client::builder()
             .build()
             .map_err(ThirdwebError::http_client_backend)?;
@@ -64,7 +65,7 @@ impl ThirdwebAbiServiceBuilder {
 
         Ok(ThirdwebAbiService {
             client,
-            default_headers: reqwest::header::HeaderMap::new(),
+            default_headers,
             cache,
             url: self.url,
         })
@@ -123,5 +124,67 @@ impl ThirdwebAbiService {
 
     pub async fn get_abi_from_cache(&self, contract: ThirdwebContractOptions) -> Option<JsonAbi> {
         self.cache.get(&contract).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::auth::ThirdwebClientIdAndServiceKey;
+    use crate::error::ThirdwebSerializationError;
+
+    #[test]
+    fn builder_applies_default_auth_headers() {
+        let builder = ThirdwebAbiServiceBuilder::new(
+            "https://example.com/",
+            ThirdwebAuth::ClientIdServiceKey(ThirdwebClientIdAndServiceKey {
+                client_id: "client".to_string(),
+                service_key: "service".to_string(),
+                ecosystem_id: None,
+                ecosystem_partner_id: None,
+            }),
+        )
+        .expect("builder should be created");
+
+        let service = builder.build().expect("service should be built");
+
+        assert_eq!(
+            service
+                .default_headers
+                .get("x-client-id")
+                .expect("x-client-id should exist")
+                .to_str()
+                .expect("header should be utf-8"),
+            "client"
+        );
+        assert_eq!(
+            service
+                .default_headers
+                .get("x-service-api-key")
+                .expect("x-service-api-key should exist")
+                .to_str()
+                .expect("header should be utf-8"),
+            "service"
+        );
+    }
+
+    #[test]
+    fn builder_returns_error_for_invalid_default_auth_headers() {
+        let builder = ThirdwebAbiServiceBuilder::new(
+            "https://example.com/",
+            ThirdwebAuth::SecretKey("bad\nsecret".to_string()),
+        )
+        .expect("builder should be created");
+
+        let err = builder
+            .build()
+            .expect_err("build should fail with invalid auth header");
+
+        match err {
+            ThirdwebError::SerializationError {
+                error: ThirdwebSerializationError::HeaderValue { value },
+            } => assert_eq!(value, "bad\nsecret"),
+            other => panic!("unexpected error variant: {other:?}"),
+        }
     }
 }

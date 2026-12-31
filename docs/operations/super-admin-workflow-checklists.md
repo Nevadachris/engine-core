@@ -8,7 +8,9 @@ The workflow `.github/workflows/super-admin-workflow-governance.yml` validates:
 
 1. Workflow files define explicit `permissions`.
 2. Third-party actions are pinned to full commit SHAs.
-3. Pull requests changing workflow logic include a completed super-admin checklist.
+3. Pull requests changing governed workflow or admin checkout surfaces include a completed super-admin checklist.
+4. Super-admin authorization coverage is explicitly acknowledged in the PR checklist.
+5. UI/Android invoice accessibility metadata contract updates are acknowledged (or marked N/A).
 
 ## Trigger model
 
