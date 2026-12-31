@@ -153,6 +153,7 @@ async fn main() -> anyhow::Result<()> {
         execution_router: Arc::new(execution_router),
         queue_manager: Arc::new(queue_manager),
         diagnostic_access_password: config.server.diagnostic_access_password,
+        super_admin_tokens: config.server.super_admin_tokens.clone(),
         metrics_registry,
         kms_client_cache: kms_client_cache.clone(),
     })

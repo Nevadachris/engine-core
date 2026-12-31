@@ -38,6 +38,7 @@ pub struct EngineServerState {
     pub queue_manager: Arc<QueueManager>,
 
     pub diagnostic_access_password: Option<String>,
+    pub super_admin_tokens: Vec<String>,
     pub metrics_registry: Arc<prometheus::Registry>,
     pub kms_client_cache: KmsClientCache,
 }
@@ -85,6 +86,9 @@ impl EngineServer {
             ))
             .routes(routes!(
                 crate::http::routes::admin::queue::empty_queue_idempotency_set
+            ))
+            .routes(routes!(
+                crate::http::routes::admin::checkout_codes::validate_checkout_code
             ))
             .layer(cors)
             .layer(TraceLayer::new_for_http())
