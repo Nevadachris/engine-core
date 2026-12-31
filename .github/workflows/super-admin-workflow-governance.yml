@@ -1,0 +1,100 @@
+name: Super Admin Workflow Governance
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - ".github/scripts/**"
+      - ".github/PULL_REQUEST_TEMPLATE/super-admin-workflow.md"
+      - "docs/operations/super-admin-workflow-checklists.md"
+  workflow_dispatch:
+  schedule:
+    - cron: "15 4 * * 1-5"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate-governance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # checkout@v4
+
+      - name: Validate workflow governance policy
+        shell: bash
+        run: ./.github/scripts/validate-workflow-governance.sh
+
+      - name: Validate super-admin checklist in PR body
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_PATH: ${{ github.event_path }}
+          API_URL: ${{ github.api_url }}
+        run: |
+          set -euo pipefail
+
+          governed_change=false
+          page=1
+          while :; do
+            response="$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "${API_URL}/repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100&page=${page}")"
+
+            count="$(jq 'length' <<< "${response}")"
+            if [[ "${count}" -eq 0 ]]; then
+              break
+            fi
+
+            while IFS= read -r filename; do
+              if [[ "${filename}" == .github/workflows/* || "${filename}" == .github/scripts/* ]]; then
+                governed_change=true
+                break 2
+              fi
+            done < <(jq -r '.[].filename' <<< "${response}")
+
+            page=$((page + 1))
+          done
+
+          if [[ "${governed_change}" != "true" ]]; then
+            echo "No governed workflow changes detected; checklist gate skipped."
+            exit 0
+          fi
+
+          body="$(jq -r '.pull_request.body // ""' "${EVENT_PATH}")"
+          required_items=(
+            "- [x] Workflow risk reviewed (permissions, secrets, third-party actions)."
+            "- [x] Runtime schedule and trigger scope reviewed."
+            "- [x] Rollback plan documented for this change."
+            "- [x] Super-admin reviewer assigned."
+          )
+
+          missing=0
+          for item in "${required_items[@]}"; do
+            if ! grep -Fq -- "${item}" <<< "${body}"; then
+              echo "::error::Missing checklist item in PR description: ${item}"
+              missing=1
+            fi
+          done
+
+          if [[ "${missing}" -ne 0 ]]; then
+            {
+              echo "## Super-admin checklist missing"
+              echo
+              echo "Add the following section to the PR description:"
+              echo
+              echo "### Super-admin workflow validation checklist"
+              for item in "${required_items[@]}"; do
+                echo "- [ ] ${item#- [x] }"
+              done
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+          echo "Super-admin checklist is complete."

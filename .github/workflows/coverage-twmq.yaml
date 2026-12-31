@@ -11,12 +11,16 @@ on:
       - "twmq/**"
   workflow_dispatch: # Allow manual triggering for testing (optional)
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     services:
       redis:
