@@ -27,25 +27,25 @@ impl ThirdwebAuth {
                 headers.insert(
                     "x-client-id",
                     HeaderValue::from_str(&creds.client_id)
-                        .map_err(|_| ThirdwebError::header_value(creds.client_id.clone()))?,
+                        .map_err(|_| ThirdwebError::header_value("x-client-id".into()))?,
                 );
                 headers.insert(
                     "x-service-api-key",
                     HeaderValue::from_str(&creds.service_key)
-                        .map_err(|_| ThirdwebError::header_value(creds.service_key.clone()))?,
+                        .map_err(|_| ThirdwebError::header_value("x-service-api-key".into()))?,
                 );
                 if let Some(ecosystem_id) = &creds.ecosystem_id {
                     headers.insert(
                         "x-ecosystem-id",
                         HeaderValue::from_str(ecosystem_id)
-                            .map_err(|_| ThirdwebError::header_value(ecosystem_id.clone()))?,
+                            .map_err(|_| ThirdwebError::header_value("x-ecosystem-id".into()))?,
                     );
                 }
                 if let Some(ecosystem_partner_id) = &creds.ecosystem_partner_id {
                     headers.insert(
                         "x-ecosystem-partner-id",
                         HeaderValue::from_str(ecosystem_partner_id).map_err(|_| {
-                            ThirdwebError::header_value(ecosystem_partner_id.clone())
+                            ThirdwebError::header_value("x-ecosystem-partner-id".into())
                         })?,
                     );
                 }
@@ -56,7 +56,7 @@ impl ThirdwebAuth {
                 headers.insert(
                     "x-secret-key",
                     HeaderValue::from_str(secret_key)
-                        .map_err(|_| ThirdwebError::header_value(secret_key.clone()))?,
+                        .map_err(|_| ThirdwebError::header_value("x-secret-key".into()))?,
                 );
                 Ok(headers)
             }
@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn invalid_service_key_returns_service_key_value() {
+    fn invalid_service_key_error_does_not_leak_the_key() {
         let bad_service_key = "bad\nservice".to_string();
         let auth = ThirdwebAuth::ClientIdServiceKey(ThirdwebClientIdAndServiceKey {
             client_id: "client".to_string(),
@@ -146,7 +146,7 @@ mod tests {
         match err {
             ThirdwebError::SerializationError {
                 error: ThirdwebSerializationError::HeaderValue { value },
-            } => assert_eq!(value, bad_service_key),
+            } => assert_eq!(value, "x-service-api-key"),
             other => panic!("unexpected error variant: {other:?}"),
         }
     }
