@@ -9,6 +9,10 @@ on:
       - "docs/operations/super-admin-workflow-checklists.md"
       - "server/src/http/extractors.rs"
       - "server/src/http/routes/admin/**"
+      - "server/src/http/server.rs"
+      - "server/src/config.rs"
+      - "server/src/main.rs"
+      - "server/configuration/**"
       - "docs/operations/checkout-code-ui-android-contracts.md"
   workflow_dispatch:
   schedule:
@@ -56,7 +60,7 @@ jobs:
             fi
 
             while IFS= read -r filename; do
-              if [[ "${filename}" == .github/workflows/* || "${filename}" == .github/scripts/* || "${filename}" == server/src/http/extractors.rs || "${filename}" == server/src/http/routes/admin/* || "${filename}" == docs/operations/checkout-code-ui-android-contracts.md ]]; then
+              if [[ "${filename}" == .github/workflows/* || "${filename}" == .github/scripts/* || "${filename}" == server/src/http/extractors.rs || "${filename}" == server/src/http/routes/admin/* || "${filename}" == server/src/http/server.rs || "${filename}" == server/src/config.rs || "${filename}" == server/src/main.rs || "${filename}" == server/configuration/* || "${filename}" == docs/operations/checkout-code-ui-android-contracts.md ]]; then
                 governed_change=true
                 break 2
               fi

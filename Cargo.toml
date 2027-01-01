@@ -5,8 +5,6 @@ members = [
   "core",
   "eip7702-core",
   "executors",
-  "vault-sdk",
-  "vault-types",
   "server",
   "solana-core",
   "thirdweb-core",
@@ -21,8 +19,8 @@ alloy = { version = "1.0.36" }
 alloy-signer-aws = { version = "1.0.23" }
 
 # Vault
-vault-types = { path = "./vault-types" }
-vault-sdk = { path = "./vault-sdk" }
+vault-types = { version = "0.1.0", git = "ssh://git@github.com/thirdweb-dev/vault.git", branch = "main" }
+vault-sdk = { version = "0.1.0", git = "ssh://git@github.com/thirdweb-dev/vault.git", branch = "main" }
 
 # Solana
 solana-sdk = "3.0"

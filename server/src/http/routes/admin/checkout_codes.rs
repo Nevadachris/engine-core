@@ -70,7 +70,8 @@ pub struct ThirdwebIntegrationContext {
 pub struct CheckoutCodeValidationResponse {
     pub project: CheckoutProject,
     pub normalized_checkout_code: String,
-    pub accepted: bool,
+    /// Syntax check only; does not mean the code was issued or applies to the project.
+    pub format_valid: bool,
     pub governance: CheckoutGovernanceSnapshot,
     pub thirdweb_context: ThirdwebIntegrationContext,
     pub invoice: InvoiceAccessibilityMetadata,
@@ -84,7 +85,7 @@ pub struct CheckoutCodeValidationResponse {
     tag = "Admin",
     request_body = CheckoutCodeValidationRequest,
     responses(
-        (status = 200, description = "Checkout code validated with project metadata and governance context", body = SuccessResponse<CheckoutCodeValidationResponse>, content_type = "application/json"),
+        (status = 200, description = "Checkout code format checked (issuance is not verified), with project metadata and governance context", body = SuccessResponse<CheckoutCodeValidationResponse>, content_type = "application/json"),
     ),
     params(
         ("x-super-admin-token" = String, Header, description = "Super-admin access token"),
@@ -99,13 +100,13 @@ pub async fn validate_checkout_code(
     validate_checkout_code_request(&payload)?;
 
     let normalized_checkout_code = normalize_checkout_code(&payload.checkout_code);
-    let accepted = is_allowed_checkout_code(&normalized_checkout_code);
+    let format_valid = is_valid_checkout_code_format(&normalized_checkout_code);
     let thirdweb_context = build_thirdweb_context(&state)?;
 
     let response = CheckoutCodeValidationResponse {
         project: payload.project,
         normalized_checkout_code,
-        accepted,
+        format_valid,
         governance: CheckoutGovernanceSnapshot {
             requires_super_admin: true,
             required_header: "x-super-admin-token".to_string(),
@@ -131,7 +132,8 @@ fn validate_checkout_code_request(
         ));
     }
 
-    if payload.invoice.currency.trim().len() != 3 {
+    let currency = payload.invoice.currency.trim();
+    if currency.len() != 3 || !currency.bytes().all(|byte| byte.is_ascii_alphabetic()) {
         return Err(validation_error(
             "invoice.currency must be a 3-letter currency code",
         ));
@@ -164,7 +166,7 @@ fn normalize_checkout_code(raw_code: &str) -> String {
     raw_code.trim().to_ascii_uppercase()
 }
 
-fn is_allowed_checkout_code(code: &str) -> bool {
+fn is_valid_checkout_code_format(code: &str) -> bool {
     !code.is_empty()
         && code.len() <= 64
         && code
@@ -234,8 +236,18 @@ mod tests {
 
     #[test]
     fn checkout_code_policy_rejects_invalid_characters() {
-        assert!(!is_allowed_checkout_code("INVALID CODE!"));
-        assert!(is_allowed_checkout_code("VALID_CODE-01"));
+        assert!(!is_valid_checkout_code_format("INVALID CODE!"));
+        assert!(is_valid_checkout_code_format("VALID_CODE-01"));
+    }
+
+    #[test]
+    fn checkout_code_validation_requires_alphabetic_currency() {
+        for currency in ["123", "U$D", "€"] {
+            let mut payload = sample_request();
+            payload.invoice.currency = currency.to_string();
+
+            assert!(validate_checkout_code_request(&payload).is_err());
+        }
     }
 
     #[test]

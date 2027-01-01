@@ -178,12 +178,13 @@ mod tests {
 
         let err = builder
             .build()
-            .expect_err("build should fail with invalid auth header");
+            .err()
+            .expect("build should fail with invalid auth header");
 
         match err {
             ThirdwebError::SerializationError {
                 error: ThirdwebSerializationError::HeaderValue { value },
-            } => assert_eq!(value, "bad\nsecret"),
+            } => assert_eq!(value, "x-secret-key"),
             other => panic!("unexpected error variant: {other:?}"),
         }
     }

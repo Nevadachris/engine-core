@@ -89,8 +89,55 @@ pub struct ServerConfig {
     pub port: u16,
     pub log_format: LogFormat,
     pub diagnostic_access_password: Option<String>,
-    #[serde(default)]
+    /// A list in YAML, or comma-separated in `APP__SERVER__SUPER_ADMIN_TOKENS`.
+    #[serde(default, deserialize_with = "deserialize_token_list")]
     pub super_admin_tokens: Vec<String>,
+}
+
+fn deserialize_token_list<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum TokenList {
+        Csv(String),
+        List(Vec<String>),
+    }
+
+    let tokens = match TokenList::deserialize(deserializer)? {
+        TokenList::Csv(csv) => csv.split(',').map(str::to_string).collect(),
+        TokenList::List(list) => list,
+    };
+
+    Ok(tokens
+        .into_iter()
+        .map(|token| token.trim().to_string())
+        .filter(|token| !token.is_empty())
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn super_admin_tokens_accept_comma_separated_string_and_list() {
+        for tokens in [r#""first, second,""#, r#"["first", "second"]"#] {
+            let server: ServerConfig = Config::builder()
+                .add_source(File::from_str(
+                    &format!(
+                        r#"{{"host": "h", "port": 1, "log_format": "json", "super_admin_tokens": {tokens}}}"#
+                    ),
+                    config::FileFormat::Json,
+                ))
+                .build()
+                .and_then(Config::try_deserialize)
+                .expect("config should deserialize");
+
+            assert_eq!(server.super_admin_tokens, ["first", "second"]);
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
